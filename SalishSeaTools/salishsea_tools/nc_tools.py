@@ -624,7 +624,7 @@ def _nc_file_hg_url(nc_filepath):
     """Calculate a Bitbucket URL for nc_filepath.
 
     It is assumed that nc_filepath is a relative path to a netCDF file
-    that resides in a Mercurial repositorywith a default path that points
+    that resides in a Mercurial repository with a default path that points
     to Bitbucket.org.
 
     :arg nc_filepath: Relative path and filename of the netCDF file
