@@ -48,6 +48,7 @@ dependencies:
 
 # For coding style, repo QA, and package management
   - black
+  - gh
   - hatch
   - pre-commit
 
