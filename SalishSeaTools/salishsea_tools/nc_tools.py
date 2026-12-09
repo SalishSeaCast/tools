@@ -21,7 +21,7 @@ Included are functions for:
 * managing those attributes during netCDF file creation and updating
 * obtaining variable values from netCDF files
 * creation of special purpose netCDF files
-* combining per-processor sub-domain output files fron NEMO into a single
+* combining per-processor subdomain output files from NEMO into a single
   netCDF file
 """
 
