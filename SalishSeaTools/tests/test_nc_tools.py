@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 import arrow
 import dateutil
+import git
 import numpy as np
 import pytest
 
@@ -339,20 +340,22 @@ def test_uv_wind_timeseries_at_point_time_counter_type(
     assert isinstance(wind_ts.time[0], expected)
 
 
-@patch("salishsea_tools.nc_tools._notebook_hg_url")
-@patch("salishsea_tools.nc_tools._nc_file_hg_url")
-def test_init_dataset_attrs(mock_nhu, mock_nfhu, nc_dataset):
+def test_init_dataset_attrs(monkeypatch, nc_dataset):
     """init_dataset_attrs initializes dataset global attrs"""
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
     nc_tools.init_dataset_attrs(
         nc_dataset, "Test Dataset", "TestDatasetNotebook", "test_dataset.nc"
     )
     assert nc_dataset.Conventions == "CF-1.6"
+    assert nc_dataset.source == "src/TestDatasetNotebook"
+    assert nc_dataset.references == "ref/test_dataset.nc"
 
 
-@patch("salishsea_tools.nc_tools._notebook_hg_url")
-@patch("salishsea_tools.nc_tools._nc_file_hg_url")
-def test_init_dataset_attrs_quiet(mock_nhu, mock_nfhu, capsys, nc_dataset):
+def test_init_dataset_attrs_quiet(monkeypatch, capsys, nc_dataset):
     """init_dataset_attrs prints no output when quiet=True"""
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
     nc_tools.init_dataset_attrs(
         nc_dataset, "Test Dataset", "TestDatasetNotebook", "test_dataset.nc", quiet=True
     )
@@ -360,15 +363,14 @@ def test_init_dataset_attrs_quiet(mock_nhu, mock_nfhu, capsys, nc_dataset):
     assert out == ""
 
 
-@patch("salishsea_tools.nc_tools._notebook_hg_url")
-@patch("salishsea_tools.nc_tools._nc_file_hg_url")
 def test_init_dataset_attrs_no_oversrite(
-    mock_nhu,
-    mock_nfhu,
+    monkeypatch,
     capsys,
     nc_dataset,
 ):
     """init_dataset_attrs does not overwrite existing attrs"""
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
     nc_dataset.Conventions = "CF-1.6"
     nc_tools.init_dataset_attrs(
         nc_dataset, "Test Dataset", "TestDatasetNotebook", "test_dataset.nc"
@@ -379,15 +381,14 @@ def test_init_dataset_attrs_no_oversrite(
     )
 
 
-@patch("salishsea_tools.nc_tools._notebook_hg_url")
-@patch("salishsea_tools.nc_tools._nc_file_hg_url")
 def test_init_dataset_attrs_no_oversrite_quiet(
-    mock_nhu,
-    mock_nfhu,
+    monkeypatch,
     capsys,
     nc_dataset,
 ):
     """init_dataset_attrs suppresses no-overwrite notice when quiet=True"""
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
     nc_dataset.Conventions = "CF-1.6"
     nc_dataset.history = "foo"
     nc_tools.init_dataset_attrs(
@@ -396,6 +397,153 @@ def test_init_dataset_attrs_no_oversrite_quiet(
     out, err = capsys.readouterr()
     assert out == ""
     assert nc_dataset.history == "foo"
+
+
+@pytest.mark.parametrize(
+    "remote_url",
+    [
+        "https://github.com/SalishSeaCast/foo.git",
+        "https://github.com/SalishSeaCast/foo",
+        "https://github.com/SalishSeaCast/foo/",
+        "http://github.com/SalishSeaCast/foo.git",
+        "git@github.com:SalishSeaCast/foo.git",
+        "git@github.com:SalishSeaCast/foo",
+        "ssh://git@github.com/SalishSeaCast/foo.git",
+        "git://github.com/SalishSeaCast/foo.git",
+    ],
+)
+@pytest.mark.parametrize(
+    "subdir, expected_rel",
+    [
+        (".", "bar.ipynb"),
+        ("notebooks/sub", "notebooks/sub/bar.ipynb"),
+    ],
+)
+def test_notebook_github_url(tmp_path, monkeypatch, remote_url, subdir, expected_rel):
+    """_notebook_github_url returns expected GitHub URL for supported remotes"""
+    repo = git.Repo.init(tmp_path)
+    repo.create_remote("origin", remote_url)
+    work_dir = tmp_path / subdir
+    work_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.chdir(work_dir)
+    url = nc_tools._notebook_github_url("bar.ipynb")
+    assert url == f"https://github.com/SalishSeaCast/foo/blob/main/{expected_rel}"
+
+
+@pytest.mark.parametrize(
+    "notebook_name, expected_name",
+    [
+        ("bar", "bar.ipynb"),
+        ("v1.0_bar", "v1.0_bar.ipynb"),
+    ],
+)
+def test_notebook_github_url_adds_ipynb(
+    tmp_path, monkeypatch, notebook_name, expected_name
+):
+    """_notebook_github_url adds .ipynb extension if notebook name lacks it"""
+    repo = git.Repo.init(tmp_path)
+    repo.create_remote("origin", "https://github.com/SalishSeaCast/foo.git")
+    monkeypatch.chdir(tmp_path)
+    url = nc_tools._notebook_github_url(notebook_name)
+    assert url == f"https://github.com/SalishSeaCast/foo/blob/main/{expected_name}"
+
+
+def test_notebook_github_url_no_notebook_name():
+    """_notebook_github_url returns REQUIRED if notebook name arg is empty"""
+    assert nc_tools._notebook_github_url("") == "REQUIRED"
+
+
+def test_notebook_github_url_not_git_repo(tmp_path, monkeypatch):
+    """_notebook_github_url returns REQUIRED outside a Git repo"""
+    monkeypatch.chdir(tmp_path)
+    assert nc_tools._notebook_github_url("bar.ipynb") == "REQUIRED"
+
+
+def test_notebook_github_url_no_origin_remote(tmp_path, monkeypatch):
+    """_notebook_github_url returns REQUIRED if origin remote is missing"""
+    git.Repo.init(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert nc_tools._notebook_github_url("bar.ipynb") == "REQUIRED"
+
+
+@pytest.mark.parametrize(
+    "remote_url",
+    [
+        "ssh://hg@bitbucket.org/SalishSeaCast/foo",
+        "https://gitlab.com/SalishSeaCast/foo.git",
+        "https://notgithub.com/SalishSeaCast/foo.git",
+    ],
+)
+def test_notebook_github_url_non_github_remote(tmp_path, monkeypatch, remote_url):
+    """_notebook_github_url returns REQUIRED if origin remote is not GitHub"""
+    repo = git.Repo.init(tmp_path)
+    repo.create_remote("origin", remote_url)
+    monkeypatch.chdir(tmp_path)
+    assert nc_tools._notebook_github_url("bar.ipynb") == "REQUIRED"
+
+
+@pytest.mark.parametrize("create_file", [True, False])
+def test_nc_file_github_url_same_repo(tmp_path, monkeypatch, create_file):
+    """_nc_file_github_url returns expected URL for file in current repo"""
+    repo = git.Repo.init(tmp_path)
+    repo.create_remote("origin", "git@github.com:SalishSeaCast/foo.git")
+    nc_file = tmp_path / "data" / "sub" / "baz.nc"
+    if create_file:
+        nc_file.parent.mkdir(parents=True)
+        nc_file.touch()
+    monkeypatch.chdir(tmp_path)
+    url = nc_tools._nc_file_github_url("data/sub/baz.nc")
+    assert url == "https://github.com/SalishSeaCast/foo/blob/main/data/sub/baz.nc"
+
+
+@pytest.mark.parametrize("create_file", [True, False])
+def test_nc_file_github_url_sibling_repo(tmp_path, monkeypatch, create_file):
+    """_nc_file_github_url returns expected URL for file in a sibling repo"""
+    work_repo_dir = tmp_path / "tools"
+    work_repo_dir.mkdir()
+    git.Repo.init(work_repo_dir)
+
+    other_repo_dir = tmp_path / "other-repo"
+    other_repo = git.Repo.init(other_repo_dir)
+    other_repo.create_remote("origin", "https://github.com/SalishSeaCast/other-repo")
+    nc_file = other_repo_dir / "sub" / "baz.nc"
+    if create_file:
+        nc_file.parent.mkdir(parents=True)
+        nc_file.touch()
+
+    monkeypatch.chdir(work_repo_dir)
+    url = nc_tools._nc_file_github_url("../other-repo/sub/baz.nc")
+    assert url == "https://github.com/SalishSeaCast/other-repo/blob/main/sub/baz.nc"
+
+
+def test_nc_file_github_url_no_nc_filepath():
+    """_nc_file_github_url returns REQUIRED if nc_filepath arg is empty"""
+    assert nc_tools._nc_file_github_url("") == "REQUIRED"
+
+
+def test_nc_file_github_url_outside_repo(tmp_path, monkeypatch):
+    """_nc_file_github_url returns REQUIRED when path is outside any Git repo"""
+    work_repo_dir = tmp_path / "tools"
+    work_repo_dir.mkdir()
+    work_repo = git.Repo.init(work_repo_dir)
+    work_repo.create_remote("origin", "https://github.com/SalishSeaCast/tools.git")
+    monkeypatch.chdir(work_repo_dir)
+    assert nc_tools._nc_file_github_url("../not-a-repo/baz.nc") == "REQUIRED"
+
+
+def test_nc_file_github_url_no_origin_remote(tmp_path, monkeypatch):
+    """_nc_file_github_url returns REQUIRED if origin remote is missing"""
+    git.Repo.init(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert nc_tools._nc_file_github_url("baz.nc") == "REQUIRED"
+
+
+def test_nc_file_github_url_non_github_remote(tmp_path, monkeypatch):
+    """_nc_file_github_url returns REQUIRED if origin remote is not GitHub"""
+    repo = git.Repo.init(tmp_path)
+    repo.create_remote("origin", "https://gitlab.com/SalishSeaCast/foo.git")
+    monkeypatch.chdir(tmp_path)
+    assert nc_tools._nc_file_github_url("baz.nc") == "REQUIRED"
 
 
 @patch(
