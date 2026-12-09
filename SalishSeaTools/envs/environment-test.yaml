@@ -15,6 +15,7 @@ dependencies:
   - cmocean
   - erddapy
   - f90nml
+  - gitpython
   - gsw
   - h5netcdf
   - httpx

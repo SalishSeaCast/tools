@@ -48,6 +48,7 @@ autodoc_mock_imports = [
     "cmocean",
     "erddapy",
     "f90nml",
+    "git",
     "gsw",
     "httpx",
     "matplotlib",

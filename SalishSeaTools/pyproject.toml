@@ -39,6 +39,7 @@ dependencies = [
     "cmocean",
     "erddapy",
     "f90nml",
+    "GitPython",
     "gsw",
     "matplotlib",
     "netCDF4",

@@ -21,20 +21,22 @@ Included are functions for:
 * managing those attributes during netCDF file creation and updating
 * obtaining variable values from netCDF files
 * creation of special purpose netCDF files
-* combining per-processor sub-domain output files fron NEMO into a single
+* combining per-processor subdomain output files from NEMO into a single
   netCDF file
 """
 
 from collections import namedtuple, OrderedDict
 from datetime import datetime, timedelta
-from resource import getrlimit, RLIMIT_NOFILE
+from pathlib import Path
 import os
+import re
+from resource import getrlimit, RLIMIT_NOFILE
+import warnings
 
 import arrow
+import git
 import netCDF4 as nc
 import numpy as np
-
-import warnings
 
 from salishsea_tools import hg_commands as hg
 
@@ -468,8 +470,8 @@ def init_dataset_attrs(
                 "University of British Columbia"
             ),
         ),
-        ("source", _notebook_hg_url(notebook_name)),
-        ("references", _nc_file_hg_url(nc_filepath)),
+        ("source", _notebook_github_url(notebook_name)),
+        ("references", _nc_file_github_url(nc_filepath)),
         (
             "history",
             (
@@ -490,6 +492,91 @@ def init_dataset_attrs(
             dataset.setncattr(name, value)
     if not quiet:
         show_dataset_attrs(dataset)
+
+
+def _notebook_github_url(notebook_name):
+    """Calculate a GitHub URL for an IPython Notebook.
+
+    It is assumed that this function is being called from a directory
+    that resides in a Git repository with an ``origin`` remote that
+    points to GitHub.com.
+
+    The URL is based on the repository's ``origin`` remote URL,
+    the current working directory path, and ``notebook_name``,
+    using ``main`` as the branch ref.
+
+    :arg notebook_name: Name of the IPython Notebook to calculate the
+                        GitHub URL for.
+    :type notebook_name: str
+
+    :returns: The GitHub URL for ``notebook_name``, or ``"REQUIRED"``
+              if it cannot be determined.
+    :rtype: str
+    """
+    if not notebook_name:
+        return "REQUIRED"
+    if not str(notebook_name).endswith(".ipynb"):
+        notebook_name = f"{notebook_name}.ipynb"
+    return _github_url(Path.cwd() / notebook_name)
+
+
+def _nc_file_github_url(nc_filepath):
+    """Calculate a GitHub URL for ``nc_filepath``.
+
+    It is assumed that ``nc_filepath`` is a path to a netCDF file
+    that resides in a Git repository with an ``origin`` remote that
+    points to GitHub.com.
+
+    :arg nc_filepath: Path and filename of the netCDF file to calculate
+                      the GitHub URL for.
+    :type nc_filepath: str or :py:class:`pathlib.Path`
+
+    :returns: The GitHub URL for ``nc_filepath``, or ``"REQUIRED"``
+              if it cannot be determined.
+    :rtype: str
+    """
+    if not nc_filepath:
+        return "REQUIRED"
+    return _github_url(Path(nc_filepath))
+
+
+def _github_url(filepath):
+    """Calculate a GitHub ``blob/main`` URL for ``filepath``.
+
+    :arg filepath: Path to a file inside a Git repository whose
+                   ``origin`` remote points to GitHub.com.
+    :type filepath: :py:class:`pathlib.Path`
+
+    :returns: The GitHub URL for ``filepath``, or ``"REQUIRED"``
+              if it cannot be determined.
+    :rtype: str
+    """
+    resolved = filepath.resolve()
+    search_dir = resolved if resolved.is_dir() else resolved.parent
+    while not search_dir.exists() and search_dir != search_dir.parent:
+        search_dir = search_dir.parent
+    try:
+        repo = git.Repo(search_dir, search_parent_directories=True)
+    except (git.InvalidGitRepositoryError, git.NoSuchPathError):
+        return "REQUIRED"
+    if repo.working_tree_dir is None:
+        return "REQUIRED"
+    try:
+        rel_path = resolved.relative_to(Path(repo.working_tree_dir).resolve())
+    except ValueError:
+        return "REQUIRED"
+    try:
+        remote_url = repo.remotes.origin.url
+    except (AttributeError, ValueError):
+        return "REQUIRED"
+    match = re.search(
+        r"(?:@|//)github\.com[:/](?P<repo_path>.+?)(?:\.git)?/?$",
+        remote_url,
+    )
+    if match is None:
+        return "REQUIRED"
+    repo_path = match.group("repo_path")
+    return f"https://github.com/{repo_path}/blob/main/{rel_path.as_posix()}"
 
 
 def _notebook_hg_url(notebook_name):
@@ -537,7 +624,7 @@ def _nc_file_hg_url(nc_filepath):
     """Calculate a Bitbucket URL for nc_filepath.
 
     It is assumed that nc_filepath is a relative path to a netCDF file
-    that resides in a Mercurial repositorywith a default path that points
+    that resides in a Mercurial repository with a default path that points
     to Bitbucket.org.
 
     :arg nc_filepath: Relative path and filename of the netCDF file
