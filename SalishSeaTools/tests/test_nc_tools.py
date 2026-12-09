@@ -342,8 +342,15 @@ def test_uv_wind_timeseries_at_point_time_counter_type(
 
 def test_init_dataset_attrs(monkeypatch, nc_dataset):
     """init_dataset_attrs initializes dataset global attrs"""
-    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
-    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
+
+    def mock_notebook_github_url(name):
+        return f"src/{name}"
+
+    def mock_nc_file_github_url(path):
+        return f"ref/{path}"
+
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", mock_notebook_github_url)
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", mock_nc_file_github_url)
     nc_tools.init_dataset_attrs(
         nc_dataset, "Test Dataset", "TestDatasetNotebook", "test_dataset.nc"
     )
@@ -354,8 +361,15 @@ def test_init_dataset_attrs(monkeypatch, nc_dataset):
 
 def test_init_dataset_attrs_quiet(monkeypatch, capsys, nc_dataset):
     """init_dataset_attrs prints no output when quiet=True"""
-    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
-    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
+
+    def mock_notebook_github_url(name):
+        return f"src/{name}"
+
+    def mock_nc_file_github_url(path):
+        return f"ref/{path}"
+
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", mock_notebook_github_url)
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", mock_nc_file_github_url)
     nc_tools.init_dataset_attrs(
         nc_dataset, "Test Dataset", "TestDatasetNotebook", "test_dataset.nc", quiet=True
     )
@@ -369,8 +383,15 @@ def test_init_dataset_attrs_no_oversrite(
     nc_dataset,
 ):
     """init_dataset_attrs does not overwrite existing attrs"""
-    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
-    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
+
+    def mock_notebook_github_url(name):
+        return f"src/{name}"
+
+    def mock_nc_file_github_url(path):
+        return f"ref/{path}"
+
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", mock_notebook_github_url)
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", mock_nc_file_github_url)
     nc_dataset.Conventions = "CF-1.6"
     nc_tools.init_dataset_attrs(
         nc_dataset, "Test Dataset", "TestDatasetNotebook", "test_dataset.nc"
@@ -387,8 +408,15 @@ def test_init_dataset_attrs_no_oversrite_quiet(
     nc_dataset,
 ):
     """init_dataset_attrs suppresses no-overwrite notice when quiet=True"""
-    monkeypatch.setattr(nc_tools, "_notebook_github_url", lambda name: f"src/{name}")
-    monkeypatch.setattr(nc_tools, "_nc_file_github_url", lambda path: f"ref/{path}")
+
+    def mock_notebook_github_url(name):
+        return f"src/{name}"
+
+    def mock_nc_file_github_url(path):
+        return f"ref/{path}"
+
+    monkeypatch.setattr(nc_tools, "_notebook_github_url", mock_notebook_github_url)
+    monkeypatch.setattr(nc_tools, "_nc_file_github_url", mock_nc_file_github_url)
     nc_dataset.Conventions = "CF-1.6"
     nc_dataset.history = "foo"
     nc_tools.init_dataset_attrs(
