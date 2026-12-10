@@ -11,11 +11,11 @@
 2. **Always activate the `salishsea-tools` environment before using commands.** `mamba activate salishsea-tools`
 2. **Commands:**
    - Run Python scripts: `python <script.py>`
-   - Add new dependencies: `mamba install <package_name>`
+   - Add new dependencies: `mamba install <package_name>` and update `SalishSeaTools/pyproject.toml`, `SalishSeaTools/envs/environment-dev.yaml`, `SalishSeaTools/envs/environment-test.yaml`, and `autodoc_mock_imports` in `docs/conf.py`.
    - Run test suite: `pytest` (extra arguments can be appended, e.g. `tests/test_config.py` for serial single-file debugging).
    - Check code formatting and linting: `pre-commit run --all-files`
-   - Build documentation: `cd docs && make clean html`
-   - Check documentation links: `cd docs && make clean linkcheck`
+   - Build documentation: `cd docs && make clean html` (or `sphinx-build -b html . _build/html` if `make` is unavailable)
+   - Check documentation links: `cd docs && make clean linkcheck` (or `sphinx-build -b linkcheck . _build/linkcheck`)
    - Run GitHub CLI commands: `gh <command>`
 
 ## Directory Layout
@@ -47,8 +47,8 @@
    `pathlib.Path.exists` and `pathlib.Path.open`.
 3. **Autouse Fixtures**: Consolidate repetitive monkeypatching across test classes into class-level
    `@staticmethod` autouse fixtures.
-4. **Callable Stubs**: Prefer simple local callable functions over `unittest.mock.Mock` instances
-   for simple return-value stubs.
+4. **Callable Stubs**: Prefer named local `def` functions (not `lambda` expressions or
+   `unittest.mock.Mock` instances) for `monkeypatch.setattr()` and simple return-value stubs.
 
 ## Git Commits & Remote Actions
 - **Committing:** Agents may commit changes automatically on their working branch once formatting checks and tests pass.
@@ -66,8 +66,8 @@ Never commit or work directly on `main`. Always create a new, descriptively name
 - **Trivial changes** (e.g., typos, minor doc edits, small config tweaks): create and check out the new branch in the main checkout.
 - **Non-trivial changes** (e.g., new features, bug fixes, complex refactors): a separate Git worktree is required:
   1. Create a new Git worktree and branch inside `.worktrees/` at the project root (e.g., `git worktree add -b <branch-name> .worktrees/<worktree-name>`).
-  2. Run `pixi install -e dev` inside the worktree to set up its local environment.
-  3. Run all tests, checks, and builds inside the worktree environment.
+  2. Activate the `salishsea-tools` mamba environment; when running `pytest` inside `<worktree>/SalishSeaTools`, prefix with `PYTHONPATH=.` (e.g., `PYTHONPATH=. pytest`) so imports resolve to the worktree rather than the main checkout's editable install.
+  3. Run all tests, `pre-commit` checks, and doc builds inside the worktree.
   4. After explicit user confirmation, remove the worktree and prune the branch once the task is merged or completed.
 
 ## Safety & Constraints
